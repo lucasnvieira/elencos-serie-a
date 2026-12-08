@@ -6,7 +6,7 @@ Relatório de coleta e limpeza de dados: como montei uma base com os elencos do 
 
 ## O que o relatório mostra
 
-- **Coleta:** 200 páginas de elenco (20 clubes em 10 temporadas), coletadas com JavaScript no navegador e consolidadas com Python.
+- **Coleta:** 200 páginas de elenco (20 clubes em 10 temporadas), coletadas com Python (requests e Selenium) depois de um mapeamento simples das requisições do site.
 - **Modelagem:** o arquivo único da coleta virou um banco relacional com 5 tabelas ligadas por chaves (diagrama no passo 03).
 - **Limpeza e conferências:** vazios viram NULL, textos são aparados, e o script para na primeira conferência que falha (20 clubes por ano, campeão na 1ª posição, chaves únicas e ligadas).
 - **Altura em polegadas:** a ESPN guarda a altura em polegadas inteiras, então só existem 19 valores diferentes.

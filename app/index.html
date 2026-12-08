@@ -259,7 +259,7 @@ pre code[data-lang="url"]::before { content: "endereço"; }
     <p class="mono numero">02</p>
     <div class="passo-corpo">
       <h2>A coleta</h2>
-      <p>A fonte principal são as páginas de elenco da ESPN Brasil, uma por clube e por temporada. Em outubro de 2026, usei JavaScript no navegador para consultar a classificação e os elencos, e Python para consolidar os registros. O padrão dos endereços permitiu listar as 200 páginas (20 clubes em 10 temporadas) a partir da classificação de cada edição.</p>
+      <p>A fonte principal são as páginas de elenco da ESPN Brasil, uma por clube e por temporada, coletadas em outubro de 2026 com scripts em Python, usando as bibliotecas requests, para as requisições às páginas, e Selenium, para as páginas que dependem do navegador. Antes da coleta, fiz um mapeamento simples das requisições que o site faz, para entender onde estavam os dados de cada elenco. O endereço segue um padrão, o que permitiu montar a lista das 200 páginas (20 clubes em 10 temporadas) antes de visitar qualquer uma delas:</p>
 <pre><code data-lang="url">espn.com.br/futebol/time/elenco/_/id/&lt;time_id&gt;/liga/BRA.1/temporada/&lt;ano&gt;</code></pre>
       <p>A lista de páginas também se mostrou útil por outro motivo: em cada temporada, os clubes aparecem na ordem da classificação final. Por tal razão, ela também virou a tabela de classificação, com uma conferência automática de que o primeiro clube de cada ano é o campeão conhecido (Palmeiras em 2016, Corinthians em 2017, e assim por diante até o Flamengo em 2025).</p>
       <ol class="fluxo" aria-label="Etapas da construção da base">
@@ -303,8 +303,8 @@ pre code[data-lang="url"]::before { content: "endereço"; }
       </figure>
       <h3>Escolhas de modelagem</h3>
       <ul>
-        <li><strong>Um banco relacional.</strong> Os dados ficam em tabelas ligadas por chaves primárias (PK, que identificam cada linha) e estrangeiras (FK, que apontam para a linha de outra tabela). O script exporta as tabelas em SQLite. Os gráficos deste relatório usam contagens e médias incorporadas no HTML.</li>
-        <li><strong>Transação no SQLite.</strong> O script ativa a verificação das chaves estrangeiras, cria e preenche as tabelas numa transação e substitui o arquivo anterior após concluir a gravação.</li>
+        <li><strong>Um banco relacional.</strong> Os dados ficam em tabelas ligadas por chaves primárias (PK, que identificam cada linha) e estrangeiras (FK, que apontam para a linha de outra tabela). A base sai como arquivo SQLite, com as chaves declaradas, e o app roda as mesmas tabelas no DuckDB, ambos bancos relacionais.</li>
+        <li><strong>Transações ACID.</strong> SQLite e DuckDB seguem o modelo ACID (atomicidade, consistência, isolamento e durabilidade), ou seja, uma gravação acontece por inteiro ou não acontece. O script aproveita isso ao gravar todas as tabelas numa única transação, confirmada só no fim, de modo que o arquivo nunca fica pela metade. Como a base é só de leitura no app, a propriedade que mais pesa aqui é a consistência; por tal razão, o script também confere as ligações por conta própria, visto que o SQLite só aplica as chaves estrangeiras quando essa verificação é ativada.</li>
         <li><strong>Os IDs são os da ESPN.</strong> Em vez de criar uma numeração própria, mantive os IDs da fonte, o que permite voltar à página de origem de cada jogador e clube. O custo é que o ID também não resolve tudo: quando dois cadastros têm o mesmo nome, só o contexto diz se são a mesma pessoa (passo 08).</li>
         <li><strong>Chaves compostas.</strong> Uma linha de elenco só é única pela combinação de temporada, clube e jogador, e a classificação, pela de temporada e clube. Nenhuma coluna sozinha basta.</li>
         <li><strong>O cadastro do jogador fica num lugar só.</strong> Posição, altura e nacionalidade ficam em <code>jogadores</code>, e não repetidas em cada elenco. A contrapartida é que esses atributos são os atuais, e não os da época. Jogadores mais novos, que subiram da base dos clubes, podem ter alturas diferentes entre os anos e, por isso, decidi usar os dados mais atuais.</li>
@@ -349,7 +349,7 @@ assert len(regs) == 20, f"{ano}: {len(regs)} clubes"
 assert regs[0]["time_slug"] == CAMPEOES[ano], f"{ano}: 1º colocado {regs[0]['time_slug']}"
 assert jogadores[jid][3] is None, f"alturas.csv: a ESPN já informa a altura de {jid}"
 assert 1.50 &lt;= altura &lt;= 2.10, f"alturas.csv: altura fora do esperado para {jid}: {altura}"</code></pre>
-      <p>Além disso, o script confere a unicidade das chaves e as ligações entre as tabelas. A execução padrão gera CSVs e um arquivo SQLite. A exportação opcional para JavaScript é destinada a uso local.</p>
+      <p>Além disso, o script confere que as chaves não se repetem e que todo ID de uma tabela existe na tabela a que ele aponta. A base sai em três formatos: CSV, um arquivo SQLite com as chaves declaradas e os dados embutidos no app.</p>
     </div>
   </section>
 
@@ -524,7 +524,7 @@ SELECT ?jogador ?espn_id ?valor ?unidade WHERE {
         <li><strong>A posição tem só quatro grupos</strong> (goleiro, defensor, meio-campista e atacante). Zagueiros e laterais ficam juntos em "defensor", o que esconde a diferença de altura entre eles. Separar os dois exigiria outra fonte.</li>
         <li><strong>Elenco não é escalação.</strong> A base não diz quem jogou nem por quanto tempo, e o elenco reflete principalmente os inscritos no começo do ano, sem as mudanças ao longo da temporada. Ou seja, uma média "por elenco" inclui jogadores que talvez nunca tenham entrado em campo.</li>
         <li><strong>A cobertura de 2024 e 2025 continua menor</strong> (92,3% e 90,4%, contra 96% a 99% nos outros anos).</li>
-        <li>A temporada de 2026 foi coletada à parte, enquanto ainda estava em andamento.</li>
+        <li>A temporada de 2026 foi coletada, mas fica de fora, por estar em andamento.</li>
         <li>Este é um projeto educacional. Outras escolhas, tal como outra fonte principal, outra regra para aceitar um casamento de nomes ou a exclusão das alturas de evidência mais fraca, mudariam alguns dos números desta página. As escolhas estão explicadas ao longo do texto para que possam ser questionadas e refeitas.</li>
       </ul>
       <h3>Referências</h3>
