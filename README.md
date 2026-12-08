@@ -10,7 +10,7 @@ Relatório de coleta e limpeza de dados: como montei uma base com os elencos do 
 - **Modelagem:** o arquivo único da coleta virou um banco relacional com 5 tabelas ligadas por chaves (diagrama no passo 03).
 - **Limpeza e conferências:** vazios viram NULL, textos são aparados, e o script para na primeira conferência que falha (20 clubes por ano, campeão na 1ª posição, chaves únicas e ligadas).
 - **Altura em polegadas:** a ESPN guarda a altura em polegadas inteiras, então só existem 19 valores diferentes.
-- **Cobertura de altura:** de 89,9% para 96,3% das linhas de elenco, com Wikidata, Wikipedia e Transfermarkt, sem nenhuma altura estimada.
+- **Cobertura de altura:** o relatório registra 7.721 de 8.588 linhas de elenco com altura na ESPN (89,9%) e 8.274 após os complementos (96,3%). Cada linha representa um jogador em um clube e uma temporada.
 - **O caso Jordan:** dois jogadores com o mesmo nome que a busca automática juntou e a conferência manual separou.
 
 ## Estrutura
@@ -33,15 +33,34 @@ A base completa **não é publicada** neste repositório. Os elencos e a maior p
 
 Este é um projeto educacional.
 
-## Reproduzir no seu computador
+## Abrir o relatório no seu computador
 
-Só é preciso se você quiser ver o relatório sem internet ou mexer nele. Como a base não é publicada, o script de `scripts/` serve como referência do método e não roda sozinho.
+Use Python 3. O relatório inclui os dados agregados dos gráficos e funciona com as fontes do sistema quando as fontes externas estão indisponíveis.
 
 ```bash
-python -m http.server 8765 --directory app
+python -m http.server 8765 --bind 127.0.0.1 --directory app
 ```
 
-Depois, abra http://localhost:8765 no navegador (o endereço aponta para o seu próprio computador).
+Abra `http://127.0.0.1:8765` no navegador. Se a porta estiver ocupada, troque `8765` no comando e no endereço. Para encerrar o servidor, pressione `Ctrl+C`.
+
+### Gerar as tabelas localmente
+
+O script usa a biblioteca padrão do Python e requer estes arquivos, obtidos e mantidos fora da pasta do relatório:
+
+| caminho | conteúdo e origem |
+|---|---|
+| `<base>/links.csv` | URLs de elenco da ESPN Brasil, na ordem da classificação final de cada temporada |
+| `<base>/elencos_serie_a.csv` e `<base>/jogadores.csv` | páginas de elenco da ESPN Brasil consolidadas por temporada, clube e ID de jogador |
+| `<raiz-local>/dados/complementos/estados.csv` e `clubes_sede.csv` | regiões das UFs, conforme o IBGE, e cidades-sede dos clubes |
+| `<raiz-local>/dados/complementos/alturas.csv` e `ids_unificados.csv` | alturas confirmadas nas fontes descritas no relatório e mapa dos IDs duplicados revisados |
+
+As páginas de classificação e elenco da ESPN Brasil são as entradas para uma nova coleta. Os CSVs da coleta original e os complementos revisados são arquivos locais. Uma nova coleta pode produzir contagens diferentes.
+
+```bash
+python scripts/preparar_app.py "<base>" --raiz "<raiz-local>"
+```
+
+O comando grava os CSVs normalizados e `futebol.sqlite` em `<raiz-local>/dados/versoes/v2/`. O relatório continua usando os agregados de `app/index.html`.
 
 ## Licença
 
