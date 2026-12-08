@@ -1,25 +1,22 @@
 """Gera as tabelas do app a partir da base de elencos da Série A coletada na ESPN.
 
-Uso (a partir da raiz do projeto):
-  python scripts/preparar_app.py dados/base_espn          gera a versão 2 em dados/versoes/v2/
-  python scripts/preparar_app.py dados/base_espn --app    também troca os dados do app pela versão 2
-
-A versão 1 está congelada em dados/versoes/v1/ e na tag base-v1 do git (ver dados/RECONSTRUCAO.md).
+Uso: python scripts/preparar_app.py <base> --raiz <raiz-local>
 
 Entrada (saídas do consolidar.py da base, em UTF-8 com BOM):
   elencos_serie_a.csv  uma linha por (temporada, time, jogador)
   jogadores.csv        uma linha por jogador, com os atributos do cadastro
   links.csv            os clubes de cada temporada, na ordem da classificação final
-e os complementos feitos à mão, em dados/complementos/:
+e os complementos feitos à mão, em <raiz-local>/dados/complementos/:
   estados.csv          as 27 unidades da federação, com a região
   clubes_sede.csv      cidade e UF da sede de cada clube
   alturas.csv          alturas que a ESPN não informa, cada uma com a fonte
   ids_unificados.csv   jogadores com dois IDs na ESPN: qual ID sai e qual fica
 
-Gera, em dados/versoes/v2/:
+Gera, em <raiz-local>/dados/versoes/v2/:
   estados.csv, clubes.csv, jogadores.csv, elencos.csv, classificacao.csv
   futebol.sqlite        as mesmas tabelas, com chaves, para estudar fora do app
-e, com --app, app/dados.js (os dados embutidos no app; não edite à mão)
+Com --app, exporta também as tabelas completas para <raiz-local>/app/dados.js.
+O relatório público usa apenas os agregados de app/index.html.
 """
 import argparse
 import csv
@@ -27,6 +24,8 @@ import json
 import os
 import sqlite3
 from collections import Counter, defaultdict
+from contextlib import closing
+from tempfile import TemporaryDirectory
 
 # Esquema do app: tipos em DuckDB (os mesmos nomes servem no SQLite) e a
 # descrição que aparece no painel de tabelas. A ordem das colunas é a da tabela.
@@ -156,9 +155,13 @@ def montar(pasta, complementos):
         assert jogadores[dup][1] == jogadores[fica][1], f"ids_unificados.csv: nomes diferentes em {dup} e {fica}"
         del jogadores[dup]
     elencos = [(e[0], e[1], unificados.get(e[2], e[2])) + e[3:] for e in elencos]
-    clubes_no_ano = Counter((e[0], e[2]) for e in elencos)
-    elencos = [e[:4] + (1 if clubes_no_ano[(e[0], e[2])] > 1 else e[4],) + e[5:]
-               if e[2] in unificados.values() else e for e in elencos]
+    ids_mantidos = set(unificados.values())
+    clubes_no_ano = defaultdict(set)
+    for ano, clube, jid, *_ in elencos:
+        if jid in ids_mantidos:
+            clubes_no_ano[(ano, jid)].add(clube)
+    elencos = [e[:4] + (int(len(clubes_no_ano[(e[0], e[2])]) > 1),) + e[5:]
+               if e[2] in ids_mantidos else e for e in elencos]
 
     # alturas de outras fontes só preenchem vazios: a da ESPN nunca é trocada
     for r in alturas_extra:
@@ -216,23 +219,26 @@ def gravar_csv(t, saida):
 
 
 def gravar_sqlite(t, caminho):
-    if os.path.exists(caminho):
-        os.remove(caminho)
-    con = sqlite3.connect(caminho)
     estrangeiras = {
         "clubes": ["FOREIGN KEY (uf) REFERENCES estados (uf)"],
         "elencos": ["FOREIGN KEY (time_id) REFERENCES clubes (time_id)",
                     "FOREIGN KEY (jogador_id) REFERENCES jogadores (jogador_id)"],
         "classificacao": ["FOREIGN KEY (time_id) REFERENCES clubes (time_id)"],
     }
-    for nome in ("estados", "clubes", "jogadores", "elencos", "classificacao"):
-        cols = [f"{c} {tipo.replace('DOUBLE', 'REAL').replace('VARCHAR', 'TEXT')}" for c, tipo, _ in ESQUEMA[nome]["colunas"]]
-        cols.append(f"PRIMARY KEY ({', '.join(ESQUEMA[nome]['chave'])})")
-        con.execute(f"CREATE TABLE {nome} ({', '.join(cols + estrangeiras.get(nome, []))})")
-        marcas = ", ".join("?" * len(ESQUEMA[nome]["colunas"]))
-        con.executemany(f"INSERT INTO {nome} VALUES ({marcas})", t[nome])
-    con.commit()
-    con.close()
+    pasta = os.path.dirname(os.path.abspath(caminho))
+    with TemporaryDirectory(dir=pasta) as pasta_temporaria:
+        temporario = os.path.join(pasta_temporaria, "futebol.sqlite")
+        with closing(sqlite3.connect(temporario)) as con, con:
+            con.execute("PRAGMA foreign_keys = ON")
+            con.execute("BEGIN")
+            for nome in ("estados", "clubes", "jogadores", "elencos", "classificacao"):
+                cols = [f"{c} {tipo.replace('DOUBLE', 'REAL').replace('VARCHAR', 'TEXT')}"
+                        for c, tipo, _ in ESQUEMA[nome]["colunas"]]
+                cols.append(f"PRIMARY KEY ({', '.join(ESQUEMA[nome]['chave'])})")
+                con.execute(f"CREATE TABLE {nome} ({', '.join(cols + estrangeiras.get(nome, []))})")
+                marcas = ", ".join("?" * len(ESQUEMA[nome]["colunas"]))
+                con.executemany(f"INSERT INTO {nome} VALUES ({marcas})", t[nome])
+        os.replace(temporario, caminho)
 
 
 def gravar_js(t, caminho):
@@ -280,6 +286,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("pasta", help="pasta com elencos_serie_a.csv, jogadores.csv e links.csv")
     p.add_argument("--raiz", default=".", help="raiz do projeto (onde ficam dados/ e app/)")
-    p.add_argument("--app", action="store_true", help="também grava app/dados.js com a versão 2")
+    p.add_argument("--app", action="store_true", help="exporta a base completa para app/dados.js, para uso local")
     a = p.parse_args()
-    main(a.pasta, a.raiz, a.app)
+    try:
+        main(a.pasta, a.raiz, a.app)
+    except FileNotFoundError as erro:
+        p.exit(1, f"Arquivo ou pasta ausente: {erro.filename}. Confira os caminhos no README.\n")

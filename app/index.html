@@ -139,7 +139,7 @@ button:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; 
 .linha-base { stroke: var(--eixo); stroke-width: 1; }
 .eixo-texto { font-size: 11px; fill: var(--texto-3); font-family: var(--fonte-mono); }
 .rotulo-dado { font-size: 11px; fill: var(--texto-2); font-family: var(--fonte-mono); }
-.barra-v { fill: var(--s-1); }
+.barra-v { fill: var(--s-1); pointer-events: none; }
 .barra-v.outras { fill: var(--s-2); }
 .alvo { fill: transparent; cursor: pointer; }
 .alvo:hover + .barra-v, .barra-v.ativa { opacity: 0.75; }
@@ -259,14 +259,14 @@ pre code[data-lang="url"]::before { content: "endereço"; }
     <p class="mono numero">02</p>
     <div class="passo-corpo">
       <h2>A coleta</h2>
-      <p>A fonte principal são as páginas de elenco da ESPN Brasil, uma por clube e por temporada, coletadas em outubro de 2026 com scripts em Python, usando as bibliotecas requests, para as requisições às páginas, e Selenium, para as páginas que dependem do navegador. Antes da coleta, fiz um mapeamento simples das requisições que o site faz, para entender onde estavam os dados de cada elenco. O endereço segue um padrão, o que permitiu montar a lista das 200 páginas (20 clubes em 10 temporadas) antes de visitar qualquer uma delas:</p>
+      <p>A fonte principal são as páginas de elenco da ESPN Brasil, uma por clube e por temporada. Em outubro de 2026, usei JavaScript no navegador para consultar a classificação e os elencos, e Python para consolidar os registros. O padrão dos endereços permitiu listar as 200 páginas (20 clubes em 10 temporadas) a partir da classificação de cada edição.</p>
 <pre><code data-lang="url">espn.com.br/futebol/time/elenco/_/id/&lt;time_id&gt;/liga/BRA.1/temporada/&lt;ano&gt;</code></pre>
       <p>A lista de páginas também se mostrou útil por outro motivo: em cada temporada, os clubes aparecem na ordem da classificação final. Por tal razão, ela também virou a tabela de classificação, com uma conferência automática de que o primeiro clube de cada ano é o campeão conhecido (Palmeiras em 2016, Corinthians em 2017, e assim por diante até o Flamengo em 2025).</p>
       <ol class="fluxo" aria-label="Etapas da construção da base">
         <li><span class="mono">coleta</span><strong>200 páginas</strong><span>elencos da ESPN, 2016 a 2025</span></li>
         <li><span class="mono">consolidação</span><strong>1 arquivo</strong><span>8.588 linhas, uma por jogador em cada elenco</span></li>
         <li><span class="mono">modelagem</span><strong>4 tabelas</strong><span>ligadas por ID, com conferências (versão 1)</span></li>
-        <li><span class="mono">complementos</span><strong>3 arquivos à mão</strong><span>estados, sedes dos clubes e alturas de outras fontes</span></li>
+        <li><span class="mono">complementos</span><strong>4 arquivos locais</strong><span>estados, sedes dos clubes, alturas de outras fontes e mapa de IDs</span></li>
         <li><span class="mono">versão 2</span><strong>5 tabelas</strong><span>96,3% das linhas com altura</span></li>
       </ol>
       <h3>Cinco elencos incompletos</h3>
@@ -303,8 +303,8 @@ pre code[data-lang="url"]::before { content: "endereço"; }
       </figure>
       <h3>Escolhas de modelagem</h3>
       <ul>
-        <li><strong>Um banco relacional.</strong> Os dados ficam em tabelas ligadas por chaves primárias (PK, que identificam cada linha) e estrangeiras (FK, que apontam para a linha de outra tabela). A base sai como arquivo SQLite, com as chaves declaradas, e o app roda as mesmas tabelas no DuckDB, ambos bancos relacionais.</li>
-        <li><strong>Transações ACID.</strong> SQLite e DuckDB seguem o modelo ACID (atomicidade, consistência, isolamento e durabilidade), ou seja, uma gravação acontece por inteiro ou não acontece. O script aproveita isso ao gravar todas as tabelas numa única transação, confirmada só no fim, de modo que o arquivo nunca fica pela metade. Como a base é só de leitura no app, a propriedade que mais pesa aqui é a consistência; por tal razão, o script também confere as ligações por conta própria, visto que o SQLite só aplica as chaves estrangeiras quando essa verificação é ativada.</li>
+        <li><strong>Um banco relacional.</strong> Os dados ficam em tabelas ligadas por chaves primárias (PK, que identificam cada linha) e estrangeiras (FK, que apontam para a linha de outra tabela). O script exporta as tabelas em SQLite. Os gráficos deste relatório usam contagens e médias incorporadas no HTML.</li>
+        <li><strong>Transação no SQLite.</strong> O script ativa a verificação das chaves estrangeiras, cria e preenche as tabelas numa transação e substitui o arquivo anterior após concluir a gravação.</li>
         <li><strong>Os IDs são os da ESPN.</strong> Em vez de criar uma numeração própria, mantive os IDs da fonte, o que permite voltar à página de origem de cada jogador e clube. O custo é que o ID também não resolve tudo: quando dois cadastros têm o mesmo nome, só o contexto diz se são a mesma pessoa (passo 08).</li>
         <li><strong>Chaves compostas.</strong> Uma linha de elenco só é única pela combinação de temporada, clube e jogador, e a classificação, pela de temporada e clube. Nenhuma coluna sozinha basta.</li>
         <li><strong>O cadastro do jogador fica num lugar só.</strong> Posição, altura e nacionalidade ficam em <code>jogadores</code>, e não repetidas em cada elenco. A contrapartida é que esses atributos são os atuais, e não os da época. Jogadores mais novos, que subiram da base dos clubes, podem ter alturas diferentes entre os anos e, por isso, decidi usar os dados mais atuais.</li>
@@ -349,7 +349,7 @@ assert len(regs) == 20, f"{ano}: {len(regs)} clubes"
 assert regs[0]["time_slug"] == CAMPEOES[ano], f"{ano}: 1º colocado {regs[0]['time_slug']}"
 assert jogadores[jid][3] is None, f"alturas.csv: a ESPN já informa a altura de {jid}"
 assert 1.50 &lt;= altura &lt;= 2.10, f"alturas.csv: altura fora do esperado para {jid}: {altura}"</code></pre>
-      <p>Além disso, o script confere que as chaves não se repetem e que todo ID de uma tabela existe na tabela a que ele aponta. A base sai em três formatos: CSV, um arquivo SQLite com as chaves declaradas e os dados embutidos no app.</p>
+      <p>Além disso, o script confere a unicidade das chaves e as ligações entre as tabelas. A execução padrão gera CSVs e um arquivo SQLite. A exportação opcional para JavaScript é destinada a uso local.</p>
     </div>
   </section>
 
@@ -410,13 +410,24 @@ GROUP BY fonte_altura;</code></pre>
         <li><strong>Wikipedia</strong>, em inglês e depois em português, dentro da categoria de jogadores de cada clube. Para aceitar, o nome tinha de bater e a ficha tinha de mostrar o clube nos anos da temporada.</li>
         <li><strong>Transfermarkt</strong>, site especializado em elencos e transferências, pela página de elenco de cada clube em cada temporada (140 elencos), para os jogadores que ainda faltavam.</li>
       </ol>
-<pre><code data-lang="sparql"># Wikidata: jogadores com o ID da ESPN e a altura (simplificado)
-SELECT ?jogador ?espn_id ?altura WHERE {
-  VALUES ?espn_id { "162409" "304699" ... }
-  ?jogador wdt:P3681 ?espn_id .           # ESPN FC player ID
-  OPTIONAL { ?jogador wdt:P2048 ?altura } # altura
+<pre><code data-lang="sparql"># Wikidata: jogadores com o ID da ESPN e a altura (exemplo)
+PREFIX wdt: &lt;http://www.wikidata.org/prop/direct/&gt;
+PREFIX p: &lt;http://www.wikidata.org/prop/&gt;
+PREFIX psv: &lt;http://www.wikidata.org/prop/statement/value/&gt;
+PREFIX wikibase: &lt;http://wikiba.se/ontology#&gt;
+
+SELECT ?jogador ?espn_id ?valor ?unidade WHERE {
+  VALUES ?espn_id { "162409" "304699" }
+  ?jogador wdt:P3681 ?espn_id .
+  OPTIONAL {
+    ?jogador p:P2048 ?declaracao .
+    ?declaracao psv:P2048 ?medida .
+    ?medida wikibase:quantityAmount ?valor .
+    ?medida wikibase:quantityUnit ?unidade .
+  }
 }</code></pre>
-      <div class="barras" id="barras-fontes" role="img" aria-label="Jogadores por fonte da altura na versão 2"></div>
+      <p>Quando havia mais de uma declaração de altura, a busca considerava a preferência registrada no Wikidata. A unidade indicava se o valor precisava ser convertido para metros.</p>
+      <div class="barras" id="barras-fontes" role="group" aria-label="Jogadores por fonte da altura na versão 2"></div>
       <p class="legenda">Jogadores por fonte da altura na versão final. Os outros 3.049 têm a altura da ESPN.</p>
       <p>O Wikidata resolveu poucos casos (25), mas foi a fonte mais segura e a mais rápida, porque poucas consultas cobriram a fila inteira. A maior parte veio da Wikipedia em inglês e do Transfermarkt. Ao todo, 403 jogadores ganharam altura, e a cobertura das linhas de elenco subiu de 89,9% para 96,3%; em 2025, de 76,7% para 90,4%.</p>
       <h3>As fontes concordam com a ESPN?</h3>
@@ -426,7 +437,7 @@ SELECT ?jogador ?espn_id ?altura WHERE {
           <div class="legenda-grafico"><span><i class="chave c1"></i>ESPN</span><span><i class="chave c2"></i>Outras fontes</span></div>
           <div id="grafico-posicao"></div>
         </div>
-        <figcaption class="legenda">Altura média por posição, contando cada jogador uma vez. Passe o mouse sobre um ponto para ver quantos jogadores entram na média.</figcaption>
+        <figcaption class="legenda">Altura média em metros por posição, contando cada jogador uma vez. Use o mouse ou a tecla Tab para consultar os valores.</figcaption>
       </figure>
       <p>Há também 58 alturas com evidência mais fraca, em que a ficha confirmava só uma das temporadas do jogador ou o nome batia apenas em parte. Elas ficaram na base, marcadas, para que uma análise mais conservadora possa retirá-las.</p>
     </div>
@@ -513,7 +524,7 @@ SELECT ?jogador ?espn_id ?altura WHERE {
         <li><strong>A posição tem só quatro grupos</strong> (goleiro, defensor, meio-campista e atacante). Zagueiros e laterais ficam juntos em "defensor", o que esconde a diferença de altura entre eles. Separar os dois exigiria outra fonte.</li>
         <li><strong>Elenco não é escalação.</strong> A base não diz quem jogou nem por quanto tempo, e o elenco reflete principalmente os inscritos no começo do ano, sem as mudanças ao longo da temporada. Ou seja, uma média "por elenco" inclui jogadores que talvez nunca tenham entrado em campo.</li>
         <li><strong>A cobertura de 2024 e 2025 continua menor</strong> (92,3% e 90,4%, contra 96% a 99% nos outros anos).</li>
-        <li>A temporada de 2026 foi coletada, mas fica de fora, por estar em andamento.</li>
+        <li>A temporada de 2026 foi coletada à parte, enquanto ainda estava em andamento.</li>
         <li>Este é um projeto educacional. Outras escolhas, tal como outra fonte principal, outra regra para aceitar um casamento de nomes ou a exclusão das alturas de evidência mais fraca, mudariam alguns dos números desta página. As escolhas estão explicadas ao longo do texto para que possam ser questionadas e refeitas.</li>
       </ul>
       <h3>Referências</h3>
@@ -586,7 +597,7 @@ function graficoAlturas(fonte) {
   const box = document.getElementById("grafico-alturas");
   box.replaceChildren();
   const W = largura(box), H = W < 500 ? 220 : 260, m = { t: 14, r: 12, b: 30, l: 40 };
-  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Jogadores por altura" }, box);
+  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Número de jogadores por altura em metros" }, box);
   const dados = D[fonte];
   const xMin = 1.555, xMax = 2.095;
   const x = (v) => m.l + (v - xMin) / (xMax - xMin) * (W - m.l - m.r);
@@ -606,9 +617,11 @@ function graficoAlturas(fonte) {
     const r = Math.min(3, larg / 2, h);
     const x0 = x(v) - larg / 2, yTop = y(n);
     const p = `M${x0},${H - m.b} V${yTop + r} Q${x0},${yTop} ${x0 + r},${yTop} H${x0 + larg - r} Q${x0 + larg},${yTop} ${x0 + larg},${yTop + r} V${H - m.b} Z`;
-    const alvo = el("rect", { x: x(v) - 0.5 * (x(1.01) - x(1.0)), y: m.t, width: x(1.01) - x(1.0), height: H - m.t - m.b, class: "alvo", tabindex: 0 }, s);
+    const titulo = metros(v);
+    const valores = [`${n.toLocaleString("pt-BR")} jogadores`, `${num(100 * n / total, 1)}% desta fonte`];
+    const alvo = el("rect", { x: x(v) - 0.5 * (x(1.01) - x(1.0)), y: m.t, width: x(1.01) - x(1.0), height: H - m.t - m.b, class: "alvo", tabindex: 0, role: "img", "aria-label": [titulo, ...valores].join(", ") }, s);
     const barra = el("path", { d: p, class: "barra-v" + (fonte === "outras" ? " outras" : "") }, s);
-    const info = (ev) => { barra.classList.add("ativa"); mostrar(metros(v), [`${n.toLocaleString("pt-BR")} jogadores`, `${num(100 * n / total, 1)}% desta fonte`], ev); };
+    const info = (ev) => { barra.classList.add("ativa"); mostrar(titulo, valores, ev); };
     alvo.addEventListener("pointermove", info);
     alvo.addEventListener("pointerleave", () => { barra.classList.remove("ativa"); esconder(); });
     alvo.addEventListener("focus", () => { const b = alvo.getBoundingClientRect(); info({ clientX: b.x + b.width / 2, clientY: b.y + 40 }); });
@@ -618,9 +631,14 @@ function graficoAlturas(fonte) {
     el("text", { x: x(1.79), y: y(470), "text-anchor": "middle", class: "rotulo-dado" }, s).textContent = "1,79: vazio";
     el("line", { x1: x(1.79), x2: x(1.79), y1: y(455), y2: y(5), stroke: "var(--texto-3)", "stroke-dasharray": "2 3" }, s);
   }
-  document.getElementById("legenda-alturas").textContent = fonte === "espn"
-    ? "Jogadores com altura da ESPN (3.049), por valor. Barras de 1 cm: os vazios entre elas são as alturas que a grade de polegadas não tem. 1,75 e 1,78 m somam 30% dos jogadores."
-    : "Jogadores com altura de outras fontes (403), por valor, na mesma escala de 1 cm. Aqui quase todos os centímetros aparecem. O eixo vertical vai só até 30.";
+  const jogadores = total.toLocaleString("pt-BR");
+  const legenda = document.getElementById("legenda-alturas");
+  if (fonte === "espn") {
+    const maisFrequentes = dados.filter(([v]) => v === 1.75 || v === 1.78).reduce((soma, [, n]) => soma + n, 0);
+    legenda.textContent = `Jogadores com altura da ESPN (${jogadores}), por valor em metros. Cada barra representa 1 cm. As alturas de 1,75 e 1,78 m somam ${num(100 * maisFrequentes / total, 1)}% dos jogadores.`;
+  } else {
+    legenda.textContent = `Jogadores com altura de outras fontes (${jogadores}), por valor em metros. São ${dados.length} alturas distintas. O eixo vertical vai até ${yMax} jogadores.`;
+  }
 }
 document.querySelectorAll("[data-fonte]").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("[data-fonte]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
@@ -633,9 +651,11 @@ function graficoCobertura() {
   const box = document.getElementById("grafico-cobertura");
   box.replaceChildren();
   const W = largura(box), H = W < 500 ? 240 : 280, m = { t: 16, r: 50, b: 30, l: 44 };
-  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Cobertura de altura por temporada, versões 1 e 2" }, box);
+  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Cobertura de altura por temporada, versões 1 e 2" }, box);
   const anos = D.cobertura.map((d) => d[0]);
-  const x = (a) => m.l + (a - 2016) / 9 * (W - m.l - m.r);
+  const primeiroAno = anos[0], ultimoAno = anos.at(-1);
+  const x = (a) => m.l + (a - primeiroAno) / (ultimoAno - primeiroAno) * (W - m.l - m.r);
+  const larguraAlvo = Math.min(44, x(primeiroAno + 1) - x(primeiroAno));
   const y = (p) => H - m.b - (p - 70) / 30 * (H - m.t - m.b);
   for (let p = 70; p <= 100; p += 10) {
     el("line", { x1: m.l, x2: W - m.r, y1: y(p), y2: y(p), class: p === 70 ? "linha-base" : "grade-linha" }, s);
@@ -647,16 +667,19 @@ function graficoCobertura() {
     el("line", { x1: x(a), x2: x(a), y1: y(p1), y2: y(p2), class: "ligacao" }, s);
     el("circle", { cx: x(a), cy: y(p1), r: 5, class: "ponto v1" }, s);
     el("circle", { cx: x(a), cy: y(p2), r: 5, class: "ponto v2" }, s);
-    const alvo = el("rect", { x: x(a) - 22, y: m.t, width: 44, height: H - m.t - m.b, class: "alvo", tabindex: 0 }, s);
-    const info = (ev) => mostrar(String(a), [`Versão 1: ${num(p1, 1)}%`, `Versão 2: ${num(p2, 1)}%`, `${n} linhas de elenco`], ev);
+    const valores = [`Versão 1: ${num(p1, 1)}% (${c1} de ${n} linhas)`, `Versão 2: ${num(p2, 1)}% (${c2} de ${n} linhas)`];
+    const alvo = el("rect", { x: x(a) - larguraAlvo / 2, y: m.t, width: larguraAlvo, height: H - m.t - m.b, class: "alvo", tabindex: 0, role: "img", "aria-label": [a, ...valores].join(", ") }, s);
+    const info = (ev) => mostrar(String(a), valores, ev);
     alvo.addEventListener("pointermove", info);
     alvo.addEventListener("pointerleave", esconder);
     alvo.addEventListener("focus", () => { const b = alvo.getBoundingClientRect(); info({ clientX: b.x + b.width / 2, clientY: b.y + 40 }); });
     alvo.addEventListener("blur", esconder);
   }
-  const ult = D.cobertura[9];
-  el("text", { x: x(2025) + 10, y: y(100 * ult[3] / ult[1]) + 4, class: "rotulo-dado" }, s).textContent = num(100 * ult[3] / ult[1], 1) + "%";
-  el("text", { x: x(2025) + 10, y: y(100 * ult[2] / ult[1]) + 4, class: "rotulo-dado" }, s).textContent = num(100 * ult[2] / ult[1], 1) + "%";
+  const [, total, antes, depois] = D.cobertura.at(-1);
+  for (const n of [antes, depois]) {
+    const percentual = 100 * n / total;
+    el("text", { x: x(ultimoAno) + 10, y: y(percentual) + 4, class: "rotulo-dado" }, s).textContent = num(percentual, 1) + "%";
+  }
 }
 graficoCobertura();
 
@@ -696,7 +719,7 @@ function graficoPosicao() {
   const box = document.getElementById("grafico-posicao");
   box.replaceChildren();
   const W = largura(box), H = 210, m = { t: 10, r: 20, b: 30, l: W < 500 ? 96 : 112 };
-  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Altura média por posição, ESPN e outras fontes" }, box);
+  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": "Altura média por posição, ESPN e outras fontes" }, box);
   const x = (v) => m.l + (v - 1.76) / (1.94 - 1.76) * (W - m.l - m.r);
   const linhaH = (H - m.t - m.b) / D.posicao.length;
   const passoX = W < 500 ? 0.04 : 0.02;
@@ -710,8 +733,9 @@ function graficoPosicao() {
     el("line", { x1: x(a1), x2: x(a2), y1: cy, y2: cy, class: "ligacao" }, s);
     el("circle", { cx: x(a1), cy, r: 6, class: "ponto espn" }, s);
     el("circle", { cx: x(a2), cy, r: 6, class: "ponto outras" }, s);
-    const alvo = el("rect", { x: m.l, y: cy - linhaH / 2, width: W - m.l - m.r, height: linhaH, class: "alvo", tabindex: 0 }, s);
-    const info = (ev) => mostrar(pos, [`ESPN: ${metros(a1)} (${n1} jogadores)`, `Outras: ${metros(a2)} (${n2} jogadores)`, `Diferença: ${num(100 * (a2 - a1), 1)} cm`], ev);
+    const valores = [`ESPN: ${num(a1, 3)} m (${n1} jogadores)`, `Outras: ${num(a2, 3)} m (${n2} jogadores)`, `Diferença: ${num(100 * (a2 - a1), 1)} cm`];
+    const alvo = el("rect", { x: m.l, y: cy - linhaH / 2, width: W - m.l - m.r, height: linhaH, class: "alvo", tabindex: 0, role: "img", "aria-label": [pos, ...valores].join(", ") }, s);
+    const info = (ev) => mostrar(pos, valores, ev);
     alvo.addEventListener("pointermove", info);
     alvo.addEventListener("pointerleave", esconder);
     alvo.addEventListener("focus", () => { const b = alvo.getBoundingClientRect(); info({ clientX: b.x + 60, clientY: b.y + b.height }); });
