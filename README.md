@@ -33,34 +33,15 @@ A base completa **não é publicada** neste repositório. Os elencos e a maior p
 
 Este é um projeto educacional.
 
-## Abrir o relatório no seu computador
+## Reproduzir no seu computador
 
-Use Python 3. O relatório inclui os dados agregados dos gráficos e funciona com as fontes do sistema quando as fontes externas estão indisponíveis.
-
-```bash
-python -m http.server 8765 --bind 127.0.0.1 --directory app
-```
-
-Abra `http://127.0.0.1:8765` no navegador. Se a porta estiver ocupada, troque `8765` no comando e no endereço. Para encerrar o servidor, pressione `Ctrl+C`.
-
-### Gerar as tabelas localmente
-
-O script usa a biblioteca padrão do Python e requer estes arquivos, obtidos e mantidos fora da pasta do relatório:
-
-| caminho | conteúdo e origem |
-|---|---|
-| `<base>/links.csv` | URLs de elenco da ESPN Brasil, na ordem da classificação final de cada temporada |
-| `<base>/elencos_serie_a.csv` e `<base>/jogadores.csv` | páginas de elenco da ESPN Brasil consolidadas por temporada, clube e ID de jogador |
-| `<raiz-local>/dados/complementos/estados.csv` e `clubes_sede.csv` | regiões das UFs, conforme o IBGE, e cidades-sede dos clubes |
-| `<raiz-local>/dados/complementos/alturas.csv` e `ids_unificados.csv` | alturas confirmadas nas fontes descritas no relatório e mapa dos IDs duplicados revisados |
-
-As páginas de classificação e elenco da ESPN Brasil são as entradas para uma nova coleta. Os CSVs da coleta original e os complementos revisados são arquivos locais. Uma nova coleta pode produzir contagens diferentes.
+Só é preciso se você quiser ver o relatório sem internet ou mexer nele. Como a base não é publicada, o script de `scripts/` serve como referência do método e não roda sozinho.
 
 ```bash
-python scripts/preparar_app.py "<base>" --raiz "<raiz-local>"
+python -m http.server 8765 --directory app
 ```
 
-O comando grava os CSVs normalizados e `futebol.sqlite` em `<raiz-local>/dados/versoes/v2/`. O relatório continua usando os agregados de `app/index.html`.
+Depois, abra http://localhost:8765 no navegador (o endereço aponta para o seu próprio computador).
 
 ## Licença
 
