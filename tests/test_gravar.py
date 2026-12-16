@@ -1,13 +1,14 @@
 """Conferências finais e gravação em CSV, SQLite e JavaScript."""
 import csv
 import json
+import shutil
 import sqlite3
 import subprocess
 import sys
 
 import pytest
 
-from conftest import SCRIPT
+from conftest import RAIZ, SCRIPT
 
 
 # ---------- conferir ----------
@@ -149,3 +150,14 @@ def test_linha_de_comando_sem_a_base_sai_com_mensagem(tmp_path):
     assert r.returncode == 1
     assert "Arquivo ou pasta ausente" in r.stderr and "elencos_serie_a.csv" in r.stderr
     assert "Traceback" not in r.stderr
+
+
+def test_gitignore_protege_a_base_completa():
+    # os termos da ESPN e do Transfermarkt não deixam publicar a base, e o deploy publica app/ inteira
+    if shutil.which("git") is None or not (RAIZ / ".git").exists():
+        pytest.skip("precisa de um clone git")
+    gerados = ["app/dados.js", "dados/complementos/alturas.csv", "dados/versoes/v2/futebol.sqlite",
+               "dados/versoes/v2/notas.txt"]
+    expostos = [c for c in gerados
+                if subprocess.run(["git", "-C", str(RAIZ), "check-ignore", "-q", "--no-index", c]).returncode != 0]
+    assert expostos == []
