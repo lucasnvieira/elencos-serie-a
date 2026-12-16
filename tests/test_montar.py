@@ -205,6 +205,14 @@ def test_altura_sem_fonte_ou_referencia_para(base, campos):
         base.montar()
 
 
+def test_altura_repetida_em_alturas_csv_para_com_a_mensagem_certa(base):
+    # antes, a segunda linha dizia "a ESPN já informa a altura", mas a altura veio do próprio arquivo
+    com_jogador(base, 3001, "Jogador 21", altura="")
+    base.alturas += [altura_extra(3001, "1.90"), altura_extra(3001, "1.88")]
+    with pytest.raises(AssertionError, match="alturas.csv: 3001 aparece mais de uma vez"):
+        base.montar()
+
+
 def test_altura_de_id_unificado_para(base):
     com_jogador(base, 2001, "Jogador 01", time_id=2, altura="")
     base.unificados.append({"jogador_id": 2001, "jogador_id_fica": 1001})

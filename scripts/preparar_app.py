@@ -171,8 +171,11 @@ def montar(pasta, complementos):
                if e[2] in ids_mantidos else e for e in elencos]
 
     # alturas de outras fontes só preenchem vazios: a da ESPN nunca é trocada
+    preenchidos = set()
     for r in alturas_extra:
         jid, altura, fonte = int(r["jogador_id"]), float(r["altura_m"]), texto(r["fonte"])
+        assert jid not in preenchidos, f"alturas.csv: {jid} aparece mais de uma vez"
+        preenchidos.add(jid)
         assert jid not in unificados, f"alturas.csv: {jid} foi unificado; use o ID {unificados.get(jid)}"
         assert jid in jogadores, f"alturas.csv: jogador {jid} não está na base"
         assert jogadores[jid][3] is None, f"alturas.csv: a ESPN já informa a altura de {jid}"
