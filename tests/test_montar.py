@@ -86,6 +86,13 @@ def test_temporada_com_19_clubes_para(base):
         base.montar()
 
 
+def test_temporada_sem_campeao_conhecido_para_com_mensagem(base):
+    # a página diz que 2026 foi coletada; se ela vier em links.csv, antes saía um KeyError: 2026
+    base.links += [dict(l, temporada=2026) for l in base.links if l["temporada"] == 2025]
+    with pytest.raises(AssertionError, match="links.csv: 2026 está fora de CAMPEOES"):
+        base.montar()
+
+
 # ---------- IDs duplicados da ESPN (a mesma pessoa em dois cadastros) ----------
 
 def test_unificacao_leva_os_elencos_para_o_id_que_fica(base):

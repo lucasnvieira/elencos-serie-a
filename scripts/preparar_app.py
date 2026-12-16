@@ -190,6 +190,7 @@ def montar(pasta, complementos):
         por_ano[int(r["temporada"])].append(r)
     classificacao = []
     for ano, regs in sorted(por_ano.items()):
+        assert ano in CAMPEOES, f"links.csv: {ano} está fora de CAMPEOES ({min(CAMPEOES)} a {max(CAMPEOES)})"
         assert len(regs) == 20, f"{ano}: {len(regs)} clubes"
         assert regs[0]["time_slug"] == CAMPEOES[ano], f"{ano}: 1º colocado {regs[0]['time_slug']}"
         classificacao += [(ano, int(r["time_id"]), pos) for pos, r in enumerate(regs, start=1)]
