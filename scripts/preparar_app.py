@@ -159,6 +159,9 @@ def montar(pasta, complementos):
         assert jogadores[dup][1] == jogadores[fica][1], f"ids_unificados.csv: nomes diferentes em {dup} e {fica}"
         del jogadores[dup]
     elencos = [(e[0], e[1], unificados.get(e[2], e[2])) + e[3:] for e in elencos]
+    repetidas = [k for k, n in Counter(e[:3] for e in elencos).items() if n > 1]
+    assert not repetidas, ("elencos: o mesmo jogador duas vezes no mesmo elenco (temporada, time_id, jogador_id): "
+                           f"{repetidas[:3]}; confira ids_unificados.csv")
     ids_mantidos = set(unificados.values())
     clubes_no_ano = defaultdict(set)
     for ano, clube, jid, *_ in elencos:

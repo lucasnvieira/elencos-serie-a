@@ -143,6 +143,16 @@ def test_unificacao_aceita_a_mesma_linha_repetida(base):
     assert 2001 not in {j[0] for j in base.montar()["jogadores"]}
 
 
+@pytest.mark.parametrize("camisa", ["", 5])
+def test_unificacao_no_mesmo_elenco_para_com_mensagem(base, camisa):
+    # a mesma pessoa duas vezes na mesma página: sem camisa, o sorted quebrava com TypeError
+    base.jogadores.append(base.jogador(2001, "Jogador 01"))
+    base.elencos.append(base.elenco(2016, 1, 2001, camisa=camisa))
+    base.unificados.append({"jogador_id": 2001, "jogador_id_fica": 1001})
+    with pytest.raises(AssertionError, match=r"duas vezes no mesmo elenco.*\(2016, 1, 1001\)"):
+        base.montar()
+
+
 def test_homonimos_sem_unificacao_continuam_separados(base):
     # o caso Jordan: mesmo nome, mesma temporada, cadastros diferentes; só ids_unificados.csv junta IDs
     com_jogador(base, 3001, "Jogador 01", ano=2021, time_id=3, posicao="Atacante")
