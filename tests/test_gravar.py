@@ -144,6 +144,16 @@ def test_linha_de_comando_roda_de_ponta_a_ponta(base):
     assert (base.raiz / "dados" / "versoes" / "v2" / "futebol.sqlite").exists()
 
 
+def test_linha_de_comando_recusa_python_O(base):
+    # as conferências são assert, e o -O apaga todas; antes, o script quebrava com KeyError: 1
+    pasta, _ = base.gravar()
+    r = subprocess.run([sys.executable, "-O", str(SCRIPT), str(pasta), "--raiz", str(base.raiz)],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode != 0
+    assert "python -O" in r.stderr and "Traceback" not in r.stderr
+    assert not (base.raiz / "dados" / "versoes").exists()
+
+
 def test_linha_de_comando_sem_a_base_sai_com_mensagem(tmp_path):
     r = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path / "nao-existe"), "--raiz", str(tmp_path)],
                        capture_output=True, text=True, encoding="utf-8")

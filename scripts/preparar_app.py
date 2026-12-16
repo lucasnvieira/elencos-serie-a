@@ -270,6 +270,8 @@ def gravar_js(t, caminho):
 
 
 def main(pasta, raiz, app):
+    if not __debug__:
+        raise SystemExit("As conferências usam assert, e o python -O desliga todas. Rode sem -O e sem PYTHONOPTIMIZE.")
     t = montar(pasta, os.path.join(raiz, "dados", "complementos"))
     conferir(t)
     saida = os.path.join(raiz, "dados", "versoes", "v2")
