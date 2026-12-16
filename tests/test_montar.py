@@ -128,6 +128,21 @@ def test_unificacao_recusa_id_fora_da_base(base):
         base.montar()
 
 
+def test_unificacao_recusa_o_mesmo_id_com_dois_destinos(base):
+    com_jogador(base, 2001, "Jogador 01", time_id=2)
+    com_jogador(base, 3001, "Jogador 01", ano=2017, time_id=3)
+    base.unificados += [{"jogador_id": 2001, "jogador_id_fica": 1001},
+                        {"jogador_id": 2001, "jogador_id_fica": 3001}]
+    with pytest.raises(AssertionError, match="2001 aparece com 1001 e com 3001"):
+        base.montar()
+
+
+def test_unificacao_aceita_a_mesma_linha_repetida(base):
+    com_jogador(base, 2001, "Jogador 01", time_id=2)
+    base.unificados += [{"jogador_id": 2001, "jogador_id_fica": 1001}] * 2
+    assert 2001 not in {j[0] for j in base.montar()["jogadores"]}
+
+
 def test_homonimos_sem_unificacao_continuam_separados(base):
     # o caso Jordan: mesmo nome, mesma temporada, cadastros diferentes; só ids_unificados.csv junta IDs
     com_jogador(base, 3001, "Jogador 01", ano=2021, time_id=3, posicao="Atacante")

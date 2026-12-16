@@ -116,8 +116,12 @@ def montar(pasta, complementos):
     sedes = {int(r["time_id"]): (r["time_slug"], r["cidade"], r["uf"])
              for r in ler_csv(os.path.join(complementos, "clubes_sede.csv"))}
     alturas_extra = ler_csv(os.path.join(complementos, "alturas.csv"))
-    unificados = {int(r["jogador_id"]): int(r["jogador_id_fica"])
-                  for r in ler_csv(os.path.join(complementos, "ids_unificados.csv"))}
+    unificados = {}
+    for r in ler_csv(os.path.join(complementos, "ids_unificados.csv")):
+        dup, fica = int(r["jogador_id"]), int(r["jogador_id_fica"])
+        # o mesmo ID com dois destinos: sem esta conferência, valeria a última linha, em silêncio
+        assert unificados.get(dup, fica) == fica, f"ids_unificados.csv: {dup} aparece com {unificados[dup]} e com {fica}"
+        unificados[dup] = fica
 
     clubes = {}
     for r in base_elencos:
