@@ -439,7 +439,7 @@ SELECT ?jogador ?espn_id ?valor ?unidade WHERE {
         </div>
         <figcaption class="legenda">Altura média em metros por posição, contando cada jogador uma vez. Use o mouse ou a tecla Tab para consultar os valores.</figcaption>
       </figure>
-      <p>Há também 58 alturas com evidência mais fraca, em que a ficha confirmava só uma das temporadas do jogador ou o nome batia apenas em parte. Elas ficaram na base, marcadas, para que uma análise mais conservadora possa retirá-las.</p>
+      <p>Há também 58 alturas com evidência mais fraca, em que a ficha confirmava só uma das temporadas do jogador ou o nome batia apenas em parte. Elas ficaram marcadas no arquivo à parte das alturas novas, na coluna <code>observacao</code>, para que uma análise mais conservadora possa retirá-las. Nas tabelas, aparecem como as demais, com a fonte em <code>fonte_altura</code>.</p>
     </div>
   </section>
 
@@ -497,7 +497,7 @@ SELECT ?jogador ?espn_id ?valor ?unidade WHERE {
     <p class="mono numero">10</p>
     <div class="passo-corpo">
       <h2>Fontes, licenças e por que a base não está publicada</h2>
-      <p>Cada fonte usada tem uma regra diferente para o reutilização dos dados, e isso definiu o que esta página pode mostrar. Wikidata e Wikipedia têm licenças abertas, mas a ESPN, de onde vêm os elencos e a maior parte das alturas, e o Transfermarkt não autorizam a redistribuição do que publicam.</p>
+      <p>Cada fonte usada tem uma regra diferente para a reutilização dos dados, e isso definiu o que esta página pode mostrar. Wikidata e Wikipedia têm licenças abertas, mas a ESPN, de onde vêm os elencos e a maior parte das alturas, e o Transfermarkt não autorizam a redistribuição do que publicam.</p>
       <div class="tabela-rolagem">
         <table>
           <thead><tr><th>fonte</th><th class="texto">o que forneceu</th><th class="texto">licença ou termos</th></tr></thead>
