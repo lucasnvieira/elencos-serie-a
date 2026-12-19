@@ -1,0 +1,28 @@
+# Roda os testes (pytest e node:test, com dados de exemplo e sem rede) a cada push na main e em pull requests.
+# Só avisa: a publicação no GitHub Pages (pages.yml) não espera por ele.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Os testes só leem o código: o token fica só com leitura.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: node --test tests/relatorio.test.mjs

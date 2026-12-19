@@ -43,6 +43,8 @@ python -m http.server 8765 --directory app
 
 Depois, abra http://localhost:8765 no navegador (o endereço aponta para o seu próprio computador).
 
+Os testes usam dados de exemplo, sem a base: `pip install -r requirements-dev.txt`, `python -m pytest -q` e `node --test tests/relatorio.test.mjs`. Eles também rodam no GitHub Actions a cada mudança.
+
 ## Licença
 
 Código (`app/` e `scripts/`): [MIT](LICENSE). Os números do relatório pertencem às fontes acima e não estão cobertos pela licença MIT.
