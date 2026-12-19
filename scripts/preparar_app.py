@@ -116,8 +116,12 @@ def montar(pasta, complementos):
     sedes = {int(r["time_id"]): (r["time_slug"], r["cidade"], r["uf"])
              for r in ler_csv(os.path.join(complementos, "clubes_sede.csv"))}
     alturas_extra = ler_csv(os.path.join(complementos, "alturas.csv"))
-    unificados = {int(r["jogador_id"]): int(r["jogador_id_fica"])
-                  for r in ler_csv(os.path.join(complementos, "ids_unificados.csv"))}
+    unificados = {}
+    for r in ler_csv(os.path.join(complementos, "ids_unificados.csv")):
+        dup, fica = int(r["jogador_id"]), int(r["jogador_id_fica"])
+        # o mesmo ID com dois destinos: sem esta conferência, valeria a última linha, em silêncio
+        assert unificados.get(dup, fica) == fica, f"ids_unificados.csv: {dup} aparece com {unificados[dup]} e com {fica}"
+        unificados[dup] = fica
 
     clubes = {}
     for r in base_elencos:
@@ -155,6 +159,9 @@ def montar(pasta, complementos):
         assert jogadores[dup][1] == jogadores[fica][1], f"ids_unificados.csv: nomes diferentes em {dup} e {fica}"
         del jogadores[dup]
     elencos = [(e[0], e[1], unificados.get(e[2], e[2])) + e[3:] for e in elencos]
+    repetidas = [k for k, n in Counter(e[:3] for e in elencos).items() if n > 1]
+    assert not repetidas, ("elencos: o mesmo jogador duas vezes no mesmo elenco (temporada, time_id, jogador_id): "
+                           f"{repetidas[:3]}; confira ids_unificados.csv")
     ids_mantidos = set(unificados.values())
     clubes_no_ano = defaultdict(set)
     for ano, clube, jid, *_ in elencos:
@@ -164,8 +171,11 @@ def montar(pasta, complementos):
                if e[2] in ids_mantidos else e for e in elencos]
 
     # alturas de outras fontes só preenchem vazios: a da ESPN nunca é trocada
+    preenchidos = set()
     for r in alturas_extra:
         jid, altura, fonte = int(r["jogador_id"]), float(r["altura_m"]), texto(r["fonte"])
+        assert jid not in preenchidos, f"alturas.csv: {jid} aparece mais de uma vez"
+        preenchidos.add(jid)
         assert jid not in unificados, f"alturas.csv: {jid} foi unificado; use o ID {unificados.get(jid)}"
         assert jid in jogadores, f"alturas.csv: jogador {jid} não está na base"
         assert jogadores[jid][3] is None, f"alturas.csv: a ESPN já informa a altura de {jid}"
@@ -180,6 +190,7 @@ def montar(pasta, complementos):
         por_ano[int(r["temporada"])].append(r)
     classificacao = []
     for ano, regs in sorted(por_ano.items()):
+        assert ano in CAMPEOES, f"links.csv: {ano} está fora de CAMPEOES ({min(CAMPEOES)} a {max(CAMPEOES)})"
         assert len(regs) == 20, f"{ano}: {len(regs)} clubes"
         assert regs[0]["time_slug"] == CAMPEOES[ano], f"{ano}: 1º colocado {regs[0]['time_slug']}"
         classificacao += [(ano, int(r["time_id"]), pos) for pos, r in enumerate(regs, start=1)]
@@ -259,6 +270,8 @@ def gravar_js(t, caminho):
 
 
 def main(pasta, raiz, app):
+    if not __debug__:
+        raise SystemExit("As conferências usam assert, e o python -O desliga todas. Rode sem -O e sem PYTHONOPTIMIZE.")
     t = montar(pasta, os.path.join(raiz, "dados", "complementos"))
     conferir(t)
     saida = os.path.join(raiz, "dados", "versoes", "v2")

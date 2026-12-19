@@ -4,6 +4,7 @@ __pycache__/
 *.json
 *.sqlite
 .env
+.pytest_cache/
 # base completa e complementos: os termos das fontes não permitem publicar
 app/dados.js
 dados/
